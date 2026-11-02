@@ -103,6 +103,19 @@ export async function POST(request: Request) {
         })
         return NextResponse.json({ ok: true })
       }
+      case 'updatePrice': {
+        const { productId, price } = body
+        const parsedPrice = Number(price)
+        if (!productId || isNaN(parsedPrice) || parsedPrice < 0) {
+          return NextResponse.json({ error: 'Valid product ID and price are required' }, { status: 400 })
+        }
+        const { error: pErr } = await supabase
+          .from('products')
+          .update({ price_per_bag: parsedPrice })
+          .eq('id', productId)
+        if (pErr) throw pErr
+        return NextResponse.json({ ok: true })
+      }
       case 'slots': {
         const today = new Date().toISOString().split('T')[0]
         const { data, error } = await supabase

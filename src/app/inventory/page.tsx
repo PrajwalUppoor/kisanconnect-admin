@@ -7,6 +7,9 @@ export default function InventoryPage() {
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<string | null>(null)
   const [stockInput, setStockInput] = useState<Record<string, number>>({})
+  const [editingPriceId, setEditingPriceId] = useState<string | null>(null)
+  const [priceInput, setPriceInput] = useState<Record<string, number>>({})
+  const [savingPrice, setSavingPrice] = useState(false)
 
   useEffect(() => { fetchProducts() }, [])
 
@@ -16,6 +19,20 @@ export default function InventoryPage() {
       setProducts(data ?? [])
     } finally {
       setLoading(false)
+    }
+  }
+
+  const updatePrice = async (productId: string, newPrice: number) => {
+    if (isNaN(newPrice) || newPrice < 0) return
+    try {
+      setSavingPrice(true)
+      await ops('updatePrice', { productId, price: newPrice })
+      await fetchProducts()
+      setEditingPriceId(null)
+    } catch (err: any) {
+      alert('Failed to update price: ' + (err.message || 'Unknown error'))
+    } finally {
+      setSavingPrice(false)
     }
   }
 
@@ -81,7 +98,60 @@ export default function InventoryPage() {
                   </div>
                 </td>
                 <td className="px-4 py-6 text-center">
-                  <span className="text-sm font-black text-green-700">₹{Number(p.price_per_bag).toLocaleString('en-IN')}</span>
+                  {editingPriceId === p.id ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-xs font-black text-gray-500">₹</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        autoFocus
+                        defaultValue={p.price_per_bag}
+                        className="w-24 text-center border-2 border-emerald-500 rounded-xl px-2 py-1 text-sm font-black text-green-800 outline-none shadow-md shadow-emerald-500/10 bg-white"
+                        onChange={(e) => setPriceInput({ ...priceInput, [p.id]: Number(e.target.value) })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            const newP = priceInput[p.id] ?? Number(p.price_per_bag)
+                            updatePrice(p.id, newP)
+                          } else if (e.key === 'Escape') {
+                            setEditingPriceId(null)
+                          }
+                        }}
+                      />
+                      <button
+                        disabled={savingPrice}
+                        onClick={() => {
+                          const newP = priceInput[p.id] ?? Number(p.price_per_bag)
+                          updatePrice(p.id, newP)
+                        }}
+                        className="text-[10px] font-black bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-lg uppercase tracking-wider shadow-sm transition-all disabled:opacity-50"
+                        title="Save Price"
+                      >
+                        ✓
+                      </button>
+                      <button
+                        onClick={() => setEditingPriceId(null)}
+                        className="text-[10px] font-black border border-gray-200 text-gray-400 hover:text-gray-600 px-2 py-1.5 rounded-lg transition-all"
+                        title="Cancel"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-1.5 group/price">
+                      <span className="text-sm font-black text-green-700">₹{Number(p.price_per_bag).toLocaleString('en-IN')}</span>
+                      <button
+                        onClick={() => {
+                          setPriceInput({ ...priceInput, [p.id]: Number(p.price_per_bag) })
+                          setEditingPriceId(p.id)
+                        }}
+                        className="opacity-40 group-hover/price:opacity-100 hover:!opacity-100 p-1 text-xs text-gray-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-md transition-all cursor-pointer"
+                        title="Edit Price"
+                      >
+                        ✏️
+                      </button>
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-6 text-center">
                   {editing === p.id ? (
