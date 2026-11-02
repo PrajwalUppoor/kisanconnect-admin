@@ -116,6 +116,51 @@ export async function POST(request: Request) {
         if (pErr) throw pErr
         return NextResponse.json({ ok: true })
       }
+      case 'updateProductName': {
+        const { productId, name } = body
+        const trimmedName = String(name || '').trim()
+        if (!productId || !trimmedName) {
+          return NextResponse.json({ error: 'Valid product ID and name are required' }, { status: 400 })
+        }
+        const { error: pErr } = await supabase
+          .from('products')
+          .update({ name: trimmedName })
+          .eq('id', productId)
+        if (pErr) throw pErr
+        return NextResponse.json({ ok: true })
+      }
+      case 'addBatchEntry': {
+        const { productId, quantity, batchNumber, notes } = body
+        const qty = Number(quantity)
+        if (!productId || isNaN(qty) || qty <= 0) {
+          return NextResponse.json({ error: 'Valid product and positive batch quantity are required' }, { status: 400 })
+        }
+        const { data: product, error: pErr } = await supabase
+          .from('products')
+          .select('id, name, stock_quantity')
+          .eq('id', productId)
+          .single()
+        if (pErr) throw pErr
+
+        const newQty = (product.stock_quantity || 0) + qty
+        const { error: uErr } = await supabase
+          .from('products')
+          .update({ stock_quantity: newQty })
+          .eq('id', productId)
+        if (uErr) throw uErr
+
+        const batchRef = batchNumber ? `Batch #${batchNumber}` : 'Inward Batch'
+        await supabase.from('stock_movements').insert({
+          product_id: productId,
+          movement_type: 'inward',
+          quantity: qty,
+          stock_before: product.stock_quantity || 0,
+          stock_after: newQty,
+          reference_type: 'manual',
+          notes: notes ? `${batchRef}: ${notes}` : `Consignment inward — ${batchRef}`,
+        })
+        return NextResponse.json({ ok: true, newStock: newQty })
+      }
       case 'slots': {
         const today = new Date().toISOString().split('T')[0]
         const { data, error } = await supabase
