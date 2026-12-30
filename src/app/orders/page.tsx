@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { ops } from '@/lib/ops'
+import { FfsQrPanel } from '@/components/FfsQrPanel'
 
 const STATUS_FILTERS = ['all', 'pending', 'confirmed', 'packed', 'in_transit', 'delivered', 'cancelled']
 
@@ -110,7 +111,7 @@ export default function OrdersPage() {
                   <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border border-black/5 ${STATUS_COLOR[o.status] ?? 'bg-gray-100 text-gray-500'}`}>
                     {o.status?.replace('_', ' ').toUpperCase()}
                   </span>
-                  {o.ffs_booking_ref ? (
+                  {o.ffs_booking_ref || o.ffs_qr_image_path ? (
                     <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">FFS</span>
                   ) : o.has_subsidy_items ? (
                     <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">NO FFS</span>
@@ -256,25 +257,7 @@ export default function OrdersPage() {
              {/* FFS booking (govt Framework for Fertilizer Sale) — scan on the iFMS PoS */}
              <div>
               <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">FFS Booking</p>
-              {selected.ffs_booking_ref ? (
-                <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
-                  <p className="text-sm font-black text-blue-900 font-mono break-all">{selected.ffs_booking_ref}</p>
-                  {selected.farmer_fid && <p className="text-xs text-blue-700 mt-1">Farmer FID: {selected.farmer_fid}</p>}
-                  {selected.ffs_qr_payload && (
-                    <details className="mt-2">
-                      <summary className="text-[10px] font-bold text-blue-700 uppercase tracking-widest cursor-pointer">Scanned QR text</summary>
-                      <p className="text-xs text-blue-900 font-mono break-all mt-1">{selected.ffs_qr_payload}</p>
-                    </details>
-                  )}
-                  <p className="text-[11px] text-blue-800 mt-2">Scan the farmer&apos;s FFS QR on the PoS device, take the fingerprint, then record the PoS bill below.</p>
-                </div>
-              ) : selected.has_subsidy_items ? (
-                <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-900 font-semibold">
-                  Subsidised fertiliser with no FFS booking. Ask the farmer to book in the FFS app before billing on the PoS.
-                </div>
-              ) : (
-                <p className="text-xs text-gray-400">Not needed: no subsidised items.</p>
-              )}
+              <FfsQrPanel order={selected} />
             </div>
 
              {/* POS record */}

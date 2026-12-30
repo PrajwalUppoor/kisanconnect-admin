@@ -32,7 +32,17 @@ export async function POST(request: Request) {
         if (body.status && body.status !== 'all') q = q.eq('status', body.status)
         const { data, error } = await q
         if (error) throw error
-        return NextResponse.json({ data: data ?? [] })
+        const rows = (data ?? []) as any[]
+        // FFS QR screenshots live in the private 'ffs-qr' bucket: hand out
+        // short-lived links so staff can show the QR to the PoS scanner.
+        const paths = rows.map((r) => r.ffs_qr_image_path).filter(Boolean) as string[]
+        if (paths.length) {
+          const { data: signed, error: signErr } = await supabase.storage.from('ffs-qr').createSignedUrls(paths, 60 * 60)
+          if (signErr) console.error('Signing FFS QR links failed:', signErr.message)
+          const byPath = new Map((signed ?? []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]))
+          for (const r of rows) if (r.ffs_qr_image_path) r.ffs_qr_image_url = byPath.get(r.ffs_qr_image_path) ?? null
+        }
+        return NextResponse.json({ data: rows })
       }
       case 'partners': {
         const { data, error } = await supabase.from('delivery_partners').select('*').order('name')
@@ -196,7 +206,10 @@ export async function POST(request: Request) {
             })
           }
         }
-        const { error } = await supabase.from('delivery_slots').upsert(rows, { onConflict: 'slot_date,time_window' })
+        // Only add missing slots: existing ones keep their booking counts.
+        const { error } = await supabase
+          .from('delivery_slots')
+          .upsert(rows, { onConflict: 'slot_date,time_window', ignoreDuplicates: true })
         if (error) throw error
         return NextResponse.json({ ok: true })
       }
